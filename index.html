@@ -2,12 +2,13 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Notion Notebook</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { background: #f0f0f0; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+    body { background: #f0f0f0; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; touch-action: none; }
     .notebook {
       width: 380px; height: 500px; background: #fff;
       border-radius: 0 12px 12px 0; border-left: 20px solid #cbd5e1;
@@ -27,20 +28,38 @@
     const SUPABASE_KEY = 'sb_publishable__O71ye_3r56Xan98gl_nfA_9rvuhloL';
     const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    const canvas = new fabric.Canvas('main-canvas', { isDrawingMode: true });
-    canvas.freeDrawingBrush.width = 2;
+    // Инициализация Canvas
+    const canvas = new fabric.Canvas('main-canvas', { 
+        isDrawingMode: true,
+        // Оптимизация для мобильных устройств и Apple Pencil
+        allowTouchScrolling: false 
+    });
+    
+    canvas.freeDrawingBrush = new fabric.PencilBrush(canvas);
+    canvas.freeDrawingBrush.width = 3;
+    canvas.freeDrawingBrush.color = '#37352f';
 
-    // Авто-сохранение в Supabase при завершении рисования
+    // Для предотвращения прокрутки страницы во время рисования
+    canvas.upperCanvasEl.style.touchAction = 'none';
+
     canvas.on('mouse:up', async () => {
       const data = JSON.stringify(canvas.toJSON());
-      // Здесь сохраняем в базу. Пока ID страницы = 1 для теста.
-      await supabase.from('notebook_pages').upsert({ notebook_id: 'default', page_index: 1, content_json: data });
+      await supabase.from('notebook_pages').upsert({ 
+        notebook_id: 'default', 
+        page_index: 1, 
+        content_json: data 
+      });
     });
 
-    // Загрузка при старте
     async function load() {
-      const { data } = await supabase.from('notebook_pages').select('content_json').eq('notebook_id', 'default').eq('page_index', 1).single();
-      if (data && data.content_json) canvas.loadFromJSON(data.content_json);
+      const { data } = await supabase.from('notebook_pages')
+        .select('content_json')
+        .eq('notebook_id', 'default')
+        .eq('page_index', 1)
+        .single();
+      if (data && data.content_json) {
+        canvas.loadFromJSON(data.content_json, canvas.renderAll.bind(canvas));
+      }
     }
     load();
   </script>
