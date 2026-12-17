@@ -4,64 +4,70 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Notion Notebook</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { background: #f0f0f0; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; touch-action: none; }
-    .notebook {
-      width: 380px; height: 500px; background: #fff;
-      border-radius: 0 12px 12px 0; border-left: 20px solid #cbd5e1;
-      box-shadow: 10px 10px 20px rgba(0,0,0,0.1);
-      position: relative; overflow: hidden;
-    }
-    .canvas-container { margin: 20px auto; background-image: radial-gradient(#d1d5db 1px, transparent 1px); background-size: 20px 20px; }
+    body { margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; background: #eee; }
+    #toolbar { height: 60px; background: #fff; display: flex; align-items: center; justify-content: space-around; border-bottom: 1px solid #ccc; }
+    .notebook { flex: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+    #canvas-wrapper { background: white; box-shadow: 0 0 10px rgba(0,0,0,0.1); border-left: 20px solid #ddd; }
+    button { padding: 10px 20px; font-size: 16px; border: 1px solid #ddd; background: white; border-radius: 8px; }
   </style>
 </head>
 <body>
-  <div class="notebook">
-    <canvas id="main-canvas" width="340" height="460"></canvas>
+
+<div id="toolbar">
+  <button onclick="changeMode('pencil')">✏️</button>
+  <button onclick="changeMode('eraser')">🧽</button>
+  <button onclick="clearCanvas()">🗑️</button>
+</div>
+
+<div class="notebook">
+  <div id="canvas-wrapper">
+    <canvas id="c"></canvas>
   </div>
+</div>
 
-  <script>
-    const SUPABASE_URL = 'https://lwvfaylfgkttfdczxnzp.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable__O71ye_3r56Xan98gl_nfA_9rvuhloL';
-    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+<script>
+  const SUPABASE_URL = 'https://lwvfaylfgkttfdczxnzp.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable__O71ye_3r56Xan98gl_nfA_9rvuhloL';
+  const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    // Инициализация Canvas
-    const canvas = new fabric.Canvas('main-canvas', { 
-        isDrawingMode: true,
-        // Оптимизация для мобильных устройств и Apple Pencil
-        allowTouchScrolling: false 
-    });
-    
-    canvas.freeDrawingBrush = new fabric.PencilBrush(canvas);
-    canvas.freeDrawingBrush.width = 3;
-    canvas.freeDrawingBrush.color = '#37352f';
+  const canvas = new fabric.Canvas('c', {
+    width: 350,
+    height: 450,
+    isDrawingMode: true
+  });
 
-    // Для предотвращения прокрутки страницы во время рисования
-    canvas.upperCanvasEl.style.touchAction = 'none';
+  canvas.freeDrawingBrush.width = 3;
+  canvas.freeDrawingBrush.color = '#333';
 
-    canvas.on('mouse:up', async () => {
-      const data = JSON.stringify(canvas.toJSON());
-      await supabase.from('notebook_pages').upsert({ 
-        notebook_id: 'default', 
-        page_index: 1, 
-        content_json: data 
-      });
-    });
-
-    async function load() {
-      const { data } = await supabase.from('notebook_pages')
-        .select('content_json')
-        .eq('notebook_id', 'default')
-        .eq('page_index', 1)
-        .single();
-      if (data && data.content_json) {
-        canvas.loadFromJSON(data.content_json, canvas.renderAll.bind(canvas));
-      }
+  function changeMode(mode) {
+    if (mode === 'eraser') {
+      canvas.freeDrawingBrush.color = '#ffffff';
+      canvas.freeDrawingBrush.width = 20;
+    } else {
+      canvas.freeDrawingBrush.color = '#333';
+      canvas.freeDrawingBrush.width = 3;
     }
-    load();
-  </script>
+  }
+
+  function clearCanvas() { canvas.clear(); }
+
+  // Автосохранение
+  canvas.on('path:created', async () => {
+    const json = JSON.stringify(canvas.toJSON());
+    await supabase.from('notebook_pages').upsert({ 
+      notebook_id: 'default', page_index: 1, content_json: json 
+    });
+  });
+
+  // Загрузка
+  async function init() {
+    const { data } = await supabase.from('notebook_pages').select('content_json').eq('notebook_id', 'default').eq('page_index', 1).single();
+    if (data) canvas.loadFromJSON(data.content_json);
+  }
+  init();
+</script>
 </body>
 </html>
